@@ -1,42 +1,63 @@
-<!DOCTYPE html><html><body style="font-family:sans-serif;text-align:center;padding:20px">
-<h2>🔥 Генератори НАВ - мисли пештара, аммо беҳтар!</h2>
-<p id="s" style="font-size:18px;font-weight:bold">Сар кардан-ро пахш кун...</p>
-<button id="btn" onclick="start()" style="padding:15px 30px;background:#7c3aed;color:#fff;border:none;border-radius:15px;font-size:18px;font-weight:bold">▶️ Сар кардан</button>
-<div id="box"></div>
-<script type="module">
-import { pipeline } from 'https://cdn.jsdelivr.net/npm/@xenova/transformers@2.17.2';
-window.start = async function(){
-  document.getElementById('btn').style.display='none';
-  document.getElementById('s').innerText = '⏳ Молҳо бор карда истодаанд...';
-  let r = await fetch('https://raw.githubusercontent.com/muhammadlatif579/bozori-barodaron/main/products_1.json?t='+Date.now());
-  let list = await r.json();
-  document.getElementById('s').innerText = '✅ '+list.length+' мол ёфт шуд! Модел бор мешавад...';
-  let ex = await pipeline('image-feature-extraction','Xenova/clip-vit-base-patch32');
-  // ИСЛОҲИ КАЛОН: Куҳнаро умуман намегирем! Ҳамааш аз нав!
-  // Пештар: агар куҳна буд - нав намесохт, барои ҳамин 300x300 мемонд!
-  let out = {};
-  let cnt = 0;
-  for(let i=0;i<list.length;i++){
-    let p = list[i];
-    document.getElementById('s').innerText = '⏳ '+(i+1)+' / '+list.length+' - '+p.name;
-    // ИСЛОҲ: Дигар skip намекунем! Ҳар як молро аз нав мехонем!
-    try{
-      let imgUrl = (p.imgs && p.imgs[0]) ? p.imgs[0] : p.img;
-      if(!imgUrl) continue;
-      let o = await ex(imgUrl);
-      let emb = Array.from(o.data);
-      out[p.id] = emb;
-      if(p.imgCode) out[p.imgCode] = emb;
-      cnt++;
-    }catch(e){ console.log('Хатогӣ:', p.name, e); }
-  }
-  let blob = new Blob([JSON.stringify(out)], {type:'application/json'});
-  let a = document.createElement('a');
-  a.href = URL.createObjectURL(blob);
-  a.download='embeddings.json';
-  a.innerText='⬇️ СКАЧАТЬ embeddings.json - '+cnt+' мол тайёр!';
-  a.style.cssText='display:block;margin:20px;padding:15px;background:#22c55e;color:#fff;border-radius:15px;font-weight:bold;font-size:18px;text-decoration:none';
-  document.getElementById('box').appendChild(a);
-  document.getElementById('s').innerText = '🎉 ТАЙЁР! '+cnt+' мол! Скачать-ро пахш кун ва дар GitHub embeddings-и куҳнаро бо наваш иваз кун!';
+<!DOCTYPE html><html lang="tg"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Генератор - Дуруст</title>
+<style>body{font-family:sans-serif;padding:15px;text-align:center}button{padding:15px 25px;background:#22c55e;color:#fff;border:none;border-radius:12px;font-weight:bold;font-size:16px;width:100%}#log{text-align:left;background:#f5f5f5;padding:10px;border-radius:10px;margin-top:10px;font-size:13px;white-space:pre-wrap}</style></head><body>
+<h2>🎨 Генератори Дуруст - v2</h2>
+<p id="status">Барои оғоз тугмаро пахш кун</p>
+<button id="startBtn" onclick="startGen()">▶️ Оғоз кардан</button>
+<button id="dlBtn" onclick="downloadEmb()" style="display:none;background:#7c3aed;margin-top:10px">⬇️ embeddings.json-ро гирифтан</button>
+<div id="log"></div>
+<script>
+let REPO="muhammadlatif579/bozori-barodaron";
+let allEmb={};
+let products=[];
+function log(t){ document.getElementById("log").innerText += t+"\n"; }
+function imgCode(url){ if(!url) return 'noimg'; let h=0; let s=String(url); for(let i=0;i<s.length;i++){ h=((h<<5)-h)+s.charCodeAt(i); h=h&h; } return 'IMG_'+Math.abs(h)+'_'+s.length; }
+async function loadImg(src){
+  return new Promise((res,rej)=>{
+    let im=new Image(); im.crossOrigin="anonymous";
+    im.onload=()=>res(im); im.onerror=()=>rej(new Error("Расм наомад: "+src));
+    im.src=src;
+  });
+}
+async function startGen(){
+  try{
+    document.getElementById("startBtn").disabled=true;
+    document.getElementById("status").innerText="⏳ Молҳо омада истодаанд...";
+    let idx=await (await fetch('https://raw.githubusercontent.com/'+REPO+'/main/products_index.json?t='+Date.now())).json();
+    products=[];
+    for(let i=1;i<=idx.chunks;i++){
+      let part=await (await fetch('https://raw.githubusercontent.com/'+REPO+'/main/products_'+i+'.json?t='+Date.now())).json();
+      products=products.concat(part);
+    }
+    log("Молҳо: "+products.length);
+    document.getElementById("status").innerText="⏳ Модел бор шуда истодааст... (бори аввал 1 дақиқа)";
+    const {pipeline}=await import('https://cdn.jsdelivr.net/npm/@xenova/transformers@2.17.2');
+    const extractor=await pipeline('image-feature-extraction','Xenova/clip-vit-base-patch32',{quantized:true});
+    allEmb={};
+    for(let i=0;i<products.length;i++){
+      let p=products[i];
+      let imgUrl=(p.imgs&&p.imgs[0])||p.img;
+      if(!imgUrl){ log((i+1)+" - БЕ РАСМ: "+p.name); continue; }
+      try{
+        // МУҲИМ: Расмро аввал бор мекунем, баъд ба модел медиҳем!
+        let im=await loadImg(imgUrl);
+        let out=await extractor(im);
+        let emb=Array.from(out.data);
+        let code=p.imgCode||imgCode(imgUrl);
+        // Ҳар 2 калидро мегузорем - то пайдо шавад!
+        allEmb[code]=emb;
+        if(p.id) allEmb[p.id]=emb;
+        if(p.imgCode && p.imgCode!==code) allEmb[p.imgCode]=emb;
+        document.getElementById("status").innerText="⏳ "+(i+1)+" / "+products.length+" - "+p.name;
+        if(i%10==0) log((i+1)+" тайёр...");
+      }catch(e){ log((i+1)+" ХАТО: "+p.name+" - "+e.message); }
+    }
+    document.getElementById("status").innerText="✅ ТАЙЁР! "+Object.keys(allEmb).length+" калид!";
+    document.getElementById("dlBtn").style.display="block";
+    log("ТАЙЁР! Тугмаи кабудро пахш кун!");
+  }catch(e){ alert("Хатогӣ: "+e.message); document.getElementById("startBtn").disabled=false; }
+}
+function downloadEmb(){
+  let blob=new Blob([JSON.stringify(allEmb)],{type:"application/json"});
+  let a=document.createElement("a"); a.href=URL.createObjectURL(blob); a.download="embeddings.json"; a.click();
 }
 </script></body></html>
