@@ -1,4 +1,4 @@
-// image-search.js v25 - БЕ ТОКЕН! БЕ СЕРВЕР! Дар худи телефон!
+// image-search.js v26 - ДУРУСТ! БЕ ТОКЕН!
 let _embCache = null, _origProducts = null, _prototypes = null, _pipe = null;
 
 function cosSim(a,b){ let dot=0,na=0,nb=0; for(let i=0;i<a.length;i++){ dot+=a[i]*b[i]; na+=a[i]*a[i]; nb+=b[i]*b[i]; } return dot/(Math.sqrt(na)*Math.sqrt(nb)+0.000001); }
@@ -31,11 +31,9 @@ window.restoreAllProducts = restoreAll;
 
 async function getQueryEmbedding(file){
   if(!_pipe){
-    let s = document.createElement('script');
-    s.src = "https://cdn.jsdelivr.net/npm/@xenova/transformers@2.17.2";
-    document.head.appendChild(s);
-    await new Promise(r=>{ s.onload=r; setTimeout(r,5000); });
-    _pipe = await window.transformers.pipeline('image-feature-extraction', 'Xenova/clip-vit-base-patch32', { quantized: true });
+    // РОҲИ ДУРУСТ - import, на script!
+    const mod = await import('https://cdn.jsdelivr.net/npm/@xenova/transformers@2.17.2');
+    _pipe = await mod.pipeline('image-feature-extraction', 'Xenova/clip-vit-base-patch32', { quantized: true });
   }
   let url = URL.createObjectURL(file);
   let out = await _pipe(url);
