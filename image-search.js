@@ -1,20 +1,22 @@
-// image-search.js v29 - Расмро бо Image мефаҳмад, на бо URL!
+// image-search.js v30 - ОХИРИН! Фақат матн (string) медиҳем!
 let _embCache = null, _origProducts = null, _pipe = null;
 function cosSim(a,b){ let dot=0,na=0,nb=0; for(let i=0;i<a.length;i++){ dot+=a[i]*b[i]; na+=a[i]*a[i]; nb+=b[i]*b[i]; } return dot/(Math.sqrt(na)*Math.sqrt(nb)+0.000001); }
 function restoreAll(){ if(_origProducts){ try{ if(typeof renderProducts==='function') renderProducts(_origProducts); else if(typeof showProducts==='function') showProducts(_origProducts); else if(typeof displayProducts==='function') displayProducts(_origProducts); else location.reload(); }catch(e){ location.reload(); } } else location.reload(); }
 window.restoreAllProducts = restoreAll;
+
 async function getQueryEmbedding(file){
   if(!_pipe){
     const mod = await import('https://cdn.jsdelivr.net/npm/@xenova/transformers@2.17.2');
     _pipe = await mod.pipeline('image-feature-extraction', 'Xenova/clip-vit-base-patch32', { quantized: true });
   }
-  // МУҲИМ: Расмро аввал бор мекунем!
-  let url = URL.createObjectURL(file);
-  let im = await new Promise((res,rej)=>{ let i=new Image(); i.onload=()=>res(i); i.onerror=rej; i.src=url; });
-  let out = await _pipe(im);
-  URL.revokeObjectURL(url);
+  // МУҲИМ: Расмро ба MATN (dataURL) табдил мекунем - китобхона фақат ҳаминро мефаҳмад!
+  let dataUrl = await new Promise((res,rej)=>{
+    let r=new FileReader(); r.onload=()=>res(r.result); r.onerror=rej; r.readAsDataURL(file);
+  });
+  let out = await _pipe(dataUrl);
   return Array.from(out.data);
 }
+
 async function searchByImage(input){
   try{
     let file = input?.files?.[0]; if(!file) return;
@@ -51,6 +53,6 @@ async function searchByImage(input){
       if(syncEl) syncEl.innerText="✅ "+top.length+" моли монанд ёфт шуд!";
     }
     window.scrollTo(0,400);
-  }catch(e){ alert('Хатогӣ: '+e.message); }
+  }catch(e){ alert('Хатогӣ: '+(e.message||e)); }
 }
 window.searchByImage=searchByImage;
