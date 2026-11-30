@@ -1,7 +1,5 @@
-// image-search.js v23 - ТАЙЁР! Токен гузошта шуд!
+// image-search.js v24 - БЕ ТОКЕН! Ҳеч кас нест намекунад!
 let _embCache = null, _origProducts = null, _prototypes = null;
-
-const HF_TOKEN = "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";
 
 function cosSim(a,b){ let dot=0,na=0,nb=0; for(let i=0;i<a.length;i++){ dot+=a[i]*b[i]; na+=a[i]*a[i]; nb+=b[i]*b[i]; } return dot/(Math.sqrt(na)*Math.sqrt(nb)+0.000001); }
 function getCategory(p){
@@ -34,7 +32,7 @@ window.restoreAllProducts = restoreAll;
 async function getQueryEmbedding(file){
   let res = await fetch("https://router.huggingface.co/hf-inference/models/openai/clip-vit-base-patch32", {
     method: "POST",
-    headers: { "Authorization": "Bearer " + HF_TOKEN, "Content-Type": "application/octet-stream" },
+    headers: { "Content-Type": "application/octet-stream" },
     body: file
   });
   if(!res.ok) throw new Error("Сервер ҷавоб надод: "+res.status);
