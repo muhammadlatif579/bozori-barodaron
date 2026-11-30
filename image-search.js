@@ -1,5 +1,5 @@
-// image-search.js v24 - БЕ ТОКЕН! Ҳеч кас нест намекунад!
-let _embCache = null, _origProducts = null, _prototypes = null;
+// image-search.js v25 - БЕ ТОКЕН! БЕ СЕРВЕР! Дар худи телефон!
+let _embCache = null, _origProducts = null, _prototypes = null, _pipe = null;
 
 function cosSim(a,b){ let dot=0,na=0,nb=0; for(let i=0;i<a.length;i++){ dot+=a[i]*b[i]; na+=a[i]*a[i]; nb+=b[i]*b[i]; } return dot/(Math.sqrt(na)*Math.sqrt(nb)+0.000001); }
 function getCategory(p){
@@ -30,23 +30,23 @@ function restoreAll(){ if(_origProducts){ try{ if(typeof renderProducts==='funct
 window.restoreAllProducts = restoreAll;
 
 async function getQueryEmbedding(file){
-  let res = await fetch("https://router.huggingface.co/hf-inference/models/openai/clip-vit-base-patch32", {
-    method: "POST",
-    headers: { "Content-Type": "application/octet-stream" },
-    body: file
-  });
-  if(!res.ok) throw new Error("Сервер ҷавоб надод: "+res.status);
-  let data = await res.json();
-  if(Array.isArray(data)) return data;
-  if(data.embedding) return data.embedding;
-  if(Array.isArray(data[0])) return data[0];
-  throw new Error("Embedding наомад");
+  if(!_pipe){
+    let s = document.createElement('script');
+    s.src = "https://cdn.jsdelivr.net/npm/@xenova/transformers@2.17.2";
+    document.head.appendChild(s);
+    await new Promise(r=>{ s.onload=r; setTimeout(r,5000); });
+    _pipe = await window.transformers.pipeline('image-feature-extraction', 'Xenova/clip-vit-base-patch32', { quantized: true });
+  }
+  let url = URL.createObjectURL(file);
+  let out = await _pipe(url);
+  URL.revokeObjectURL(url);
+  return Array.from(out.data);
 }
 
 async function searchByImage(input){
   try{
     let file = input?.files?.[0]; if(!file) return;
-    let syncEl = document.getElementById("sync"); if(syncEl) syncEl.innerText = "⏳ Ҷустуҷӯ... 1 сония...";
+    let syncEl = document.getElementById("sync"); if(syncEl) syncEl.innerText = "⏳ Ҷустуҷӯ... бори аввал каме интизор шавед...";
     let t0 = Date.now();
     if(!_origProducts){ try{ if(typeof products!=='undefined' && products.length>0) _origProducts=[...products]; }catch(e){} }
     let list = _origProducts || [];
@@ -95,6 +95,6 @@ async function searchByImage(input){
       if(syncEl) syncEl.innerText="✅ "+top.length+" моли монанд ёфт шуд!";
     }
     window.scrollTo(0,400);
-  }catch(e){ alert('Хатогӣ: '+e.message+'\nТокени HuggingFace-ро санҷ!'); }
+  }catch(e){ alert('Хатогӣ: '+e.message); }
 }
 window.searchByImage=searchByImage;
