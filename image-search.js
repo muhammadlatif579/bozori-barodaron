@@ -1,22 +1,18 @@
-// image-search.js v30 - ОХИРИН! Фақат матн (string) медиҳем!
+// image-search.js v32 - НАВ!
 let _embCache = null, _origProducts = null, _pipe = null;
 function cosSim(a,b){ let dot=0,na=0,nb=0; for(let i=0;i<a.length;i++){ dot+=a[i]*b[i]; na+=a[i]*a[i]; nb+=b[i]*b[i]; } return dot/(Math.sqrt(na)*Math.sqrt(nb)+0.000001); }
+function imgCode(url){ if(!url) return 'noimg'; let h=0; let s=String(url); for(let i=0;i<s.length;i++){ h=((h<<5)-h)+s.charCodeAt(i); h=h&h; } return 'IMG_'+Math.abs(h)+'_'+s.length; }
 function restoreAll(){ if(_origProducts){ try{ if(typeof renderProducts==='function') renderProducts(_origProducts); else if(typeof showProducts==='function') showProducts(_origProducts); else if(typeof displayProducts==='function') displayProducts(_origProducts); else location.reload(); }catch(e){ location.reload(); } } else location.reload(); }
 window.restoreAllProducts = restoreAll;
-
 async function getQueryEmbedding(file){
   if(!_pipe){
     const mod = await import('https://cdn.jsdelivr.net/npm/@xenova/transformers@2.17.2');
     _pipe = await mod.pipeline('image-feature-extraction', 'Xenova/clip-vit-base-patch32', { quantized: true });
   }
-  // МУҲИМ: Расмро ба MATN (dataURL) табдил мекунем - китобхона фақат ҳаминро мефаҳмад!
-  let dataUrl = await new Promise((res,rej)=>{
-    let r=new FileReader(); r.onload=()=>res(r.result); r.onerror=rej; r.readAsDataURL(file);
-  });
+  let dataUrl = await new Promise((res,rej)=>{ let r=new FileReader(); r.onload=()=>res(r.result); r.onerror=rej; r.readAsDataURL(file); });
   let out = await _pipe(dataUrl);
   return Array.from(out.data);
 }
-
 async function searchByImage(input){
   try{
     let file = input?.files?.[0]; if(!file) return;
@@ -29,14 +25,22 @@ async function searchByImage(input){
     const qEmb = await getQueryEmbedding(file);
     let results=[];
     for(let p of list){
-      let emb=_embCache[p.imgCode]||_embCache[p.id]; if(!emb) continue;
-      results.push({p, score: cosSim(qEmb, emb)});
+      let imgs = p.imgs && p.imgs.length>0 ? p.imgs : [p.img];
+      let best=0;
+      for(let imgUrl of imgs){
+        // МУҲИМ: Ҳамаи 3 калидро меҷӯем!
+        let emb=_embCache[imgCode(imgUrl)]||_embCache[p.imgCode]||_embCache[p.id];
+        if(!emb) continue;
+        let s=cosSim(qEmb, emb);
+        if(s>best) best=s;
+      }
+      if(best>0) results.push({p, score: best});
     }
     results.sort((a,b)=>b.score-a.score);
     let top = results.slice(0,8);
     let listEl=document.getElementById("list"); let pagEl=document.getElementById("pagination");
     if(top.length==0){
-      if(listEl) listEl.innerHTML=`<div style="text-align:center;padding:30px 15px"><div style="font-size:50px">😕</div><h3>Ҳоло ҷустуҷӯи акс тайёр нест!</h3><p style="color:#666;font-size:14px">Дар generate.html embeddings-ро нав кун!</p><button onclick="window.restoreAllProducts()" style="padding:12px 25px;background:#7c3aed;color:#fff;border:none;border-radius:12px;font-weight:bold;margin-top:10px">↩️ Ҳамаи молҳо</button></div>`;
+      if(listEl) listEl.innerHTML=`<div style="text-align:center;padding:30px 15px"><div style="font-size:50px">😕</div><h3>Ҳоло ҷустуҷӯи акс тайёр нест!</h3><button onclick="window.restoreAllProducts()" style="padding:12px 25px;background:#7c3aed;color:#fff;border:none;border-radius:12px;font-weight:bold;margin-top:10px">↩️ Ҳамаи молҳо</button></div>`;
       if(pagEl) pagEl.innerHTML="";
       if(syncEl) syncEl.innerText="😕 Ҷустуҷӯи акс тайёр нест";
     } else {
