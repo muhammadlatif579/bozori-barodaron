@@ -1,6 +1,6 @@
 <!DOCTYPE html><html lang="tg"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Генератор</title>
 <style>body{font-family:sans-serif;padding:15px;text-align:center}button{padding:15px 25px;background:#22c55e;color:#fff;border:none;border-radius:12px;font-weight:bold;font-size:16px;width:100%}#log{text-align:left;background:#f5f5f5;padding:10px;border-radius:10px;margin-top:10px;font-size:13px;white-space:pre-wrap}</style></head><body>
-<h2>🎨 Генератор - embeddings.json</h2>
+<h2>🎨 Генератор - НАВ</h2>
 <p id="status">Тугмаро пахш кун</p>
 <button id="startBtn" onclick="startGen()">▶️ Оғоз кардан</button>
 <button id="dlBtn" onclick="downloadEmb()" style="display:none;background:#7c3aed;margin-top:10px">⬇️ embeddings.json-ро гирифтан</button>
@@ -10,12 +10,28 @@ let REPO="muhammadlatif579/bozori-barodaron";
 let allEmb={};
 function log(t){ document.getElementById("log").innerText += t+"\n"; }
 function imgCode(url){ if(!url) return 'noimg'; let h=0; let s=String(url); for(let i=0;i<s.length;i++){ h=((h<<5)-h)+s.charCodeAt(i); h=h&h; } return 'IMG_'+Math.abs(h)+'_'+s.length; }
+// Расмро мебурем — фақат худи мол мемонад — пушт не!
+async function cropCenter(imgUrl){
+  return new Promise((res)=>{
+    let img=new Image(); img.crossOrigin="anonymous";
+    img.onload=()=>{
+      let c=document.createElement("canvas");
+      let s=Math.min(img.width,img.height)*0.85;
+      c.width=224; c.height=224;
+      let ctx=c.getContext("2d");
+      ctx.drawImage(img,(img.width-s)/2,(img.height-s)/2,s,s,0,0,224,224);
+      res(c.toDataURL("image/jpeg",0.8));
+    };
+    img.onerror=()=>res(imgUrl);
+    img.src=imgUrl;
+  });
+}
 async function startGen(){
   try{
     document.getElementById("startBtn").disabled=true;
     let products=await (await fetch('https://raw.githubusercontent.com/'+REPO+'/main/products_1.json?t='+Date.now())).json();
     log("Молҳо: "+products.length);
-    document.getElementById("status").innerText="⏳ Модел бор шуда истодааст... (1 дақиқа)";
+    document.getElementById("status").innerText="⏳ Модел бор шуда истодааст...";
     const {pipeline}=await import('https://cdn.jsdelivr.net/npm/@xenova/transformers@2.17.2');
     const extractor=await pipeline('image-feature-extraction','Xenova/clip-vit-base-patch32',{quantized:true});
     allEmb={}; let done=0, total=0;
@@ -26,8 +42,9 @@ async function startGen(){
       for(let imgUrl of imgs){
         if(!imgUrl) continue;
         try{
-          let out=await extractor(imgUrl);
-          let emb=Array.from(out.data);
+          let cropped=await cropCenter(imgUrl);
+          let out=await extractor(cropped);
+          let emb=Array.from(out.data).map(v=>Math.round(v*100)/100);
           allEmb[imgCode(imgUrl)]=emb;
           if(p.imgCode) allEmb[p.imgCode]=emb;
           if(p.id) allEmb[p.id]=emb;
@@ -38,7 +55,6 @@ async function startGen(){
     }
     document.getElementById("status").innerText="✅ ТАЙЁР! "+Object.keys(allEmb).length+" калид / "+done+" расм!";
     document.getElementById("dlBtn").style.display="block";
-    log("ТАЙЁР! Тугмаи кабудро пахш кун!");
   }catch(e){ alert("Хатогӣ: "+e.message); document.getElementById("startBtn").disabled=false; }
 }
 function downloadEmb(){
