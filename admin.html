@@ -11,23 +11,24 @@
 <h2>⚙️ Админ - Бозори Бародарон</h2>
 <p style="text-align:center">Салом, <b id="adminEmail"></b> | <button onclick="logoutGoogle()" style="background:#eee">Баромадан</button></p>
 <div class="box"><b>🔑 Калиди GitHub:</b><br><small>Фақат 1 бор гузор!</small><input id="gh_token" type="password" placeholder="ghp_..."><button onclick="saveToken()" style="background:#111;color:#fff;width:100%">Сахра кардани калид</button><p id="tokenStatus"></p></div>
-<div class="box"><b>➕ Моли нав / Тағйир</b><input id="aName" placeholder="Номи мол"><input id="aPrice" type="number" placeholder="Нархи нав: масалан 85"><input id="aOldPrice" type="number" placeholder="Нархи кӯҳна: масалан 120 (агар фоиз надорад - холӣ гузор)"><select id="aCat"><option value="mardona">Мардона</option><option value="zanona">Занона</option><option value="kudakona">Кудакона</option></select><p><b>📸 Расм (то 4-то):</b></p><input id="aFiles" type="file" accept="image/*" multiple onchange="previewImgs(this)"><div id="previewBox" style="display:flex;flex-wrap:wrap"></div><button onclick="addProduct()" style="background:#22c55e;color:#fff;width:100%">➕ Илова / Сахра кардан!</button><p id="saveStatus" style="text-align:center;font-weight:bold"></p></div>
+<div class="box"><b>➕ Моли нав / Тағйир</b><input id="aName" placeholder="Номи мол"><input id="aPrice" type="number" placeholder="Нархи нав: масалан 85"><input id="aOldPrice" type="number" placeholder="Нархи кӯҳна: масалан 120 (агар фоиз надорад - холӣ гузор)"><select id="aCat"><option value="mardona">Мардона</option><option value="zanona">Занона</option><option value="kudakona">Кудакона</option><option value="lavozimot">Лавозимоти хона</option></select><p><b>📸 Расм (то 4-то):</b></p><input id="aFiles" type="file" accept="image/*" multiple onchange="previewImgs(this)"><div id="previewBox" style="display:flex;flex-wrap:wrap"></div><button onclick="addProduct()" style="background:#22c55e;color:#fff;width:100%">➕ Илова / Сахра кардан!</button><p id="saveStatus" style="text-align:center;font-weight:bold"></p></div>
 <div class="box"><b>📋 Молҳои ҳозира:</b><div id="adminList"></div></div>
 <div class="box"><a href="index.html" style="color:#7c3aed;font-weight:bold">⬅️ Ба сайт баргаштан</a></div>
 </div>
 
-<script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-app-compat.js"></script>
-<script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-auth-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-auth-compat.js"></script>
 <script>
-// --- ТАНҲО ИН ҶОРО ПУР КУН ---
 const firebaseConfig = {
-  // Аз Firebase > Project Settings > Your apps гирифта ин ҷо гузор
-  // apiKey: "...",
-  // authDomain: "bozori-barodaron.firebaseapp.com",
-  // projectId: "bozori-barodaron",
+  apiKey: "AIzaSyBwBGgof3_MpYXbDDYt-P6Pfd2JDurlns4",
+  authDomain: "bozori-barodaron.firebaseapp.com",
+  databaseURL: "https://bozori-barodaron-default-rtdb.firebaseio.com",
+  projectId: "bozori-barodaron",
+  storageBucket: "bozori-barodaron.firebasestorage.app",
+  messagingSenderId: "1084986096882",
+  appId: "1:1084986096882:web:7fb7d65579c3f1f54ee46b"
 };
 const ALLOWED_ADMINS = ["muhammadlatifkurbonzoda@gmail.com", "bozorbarodaron@gmail.com"];
-// -----------------------------
 
 firebase.initializeApp(firebaseConfig);
 const auth = firebase.auth();
@@ -58,11 +59,44 @@ let ghToken=localStorage.getItem('gh_token')||'';
 let products=[]; let tempImgs=[];
 function updateTokenStatus(){document.getElementById("tokenStatus").innerHTML=ghToken?"✅ Калид ҳаст":"❌ Калид нест";}
 function saveToken(){ghToken=document.getElementById("gh_token").value.trim();localStorage.setItem("gh_token",ghToken);updateTokenStatus();alert("Сахра шуд!");}
-async function load(){let r=await fetch('https://raw.githubusercontent.com/'+REPO+'/main/products.json?t='+Date.now());products=await r.json();renderAdminList();}
+async function load(){
+  try{
+    let idxRes=await fetch('https://raw.githubusercontent.com/'+REPO+'/main/products_index.json?t='+Date.now());
+    if(idxRes.ok){
+      let idx=await idxRes.json(); let all=[];
+      for(let i=1;i<=idx.chunks;i++){ let r=await fetch('https://raw.githubusercontent.com/'+REPO+'/main/products_'+i+'.json?t='+Date.now()); let part=await r.json(); all=all.concat(part); }
+      products=all; renderAdminList(); return;
+    }
+  }catch(e){}
+  let r=await fetch('https://raw.githubusercontent.com/'+REPO+'/main/products.json?t='+Date.now());
+  products=await r.json(); renderAdminList();
+}
 function renderAdminList(){document.getElementById("adminList").innerHTML=products.map((p,i)=>`<div class="item"><span>${p.name} - ${p.price} с. ${p.oldPrice?` <s>${p.oldPrice}</s>`:''}</span><span><button class="edit" onclick="editProduct(${i})">✏️ Тағйир</button><button class="del" onclick="delProduct(${i})">🗑️ Нест</button></span></div>`).join("");}
 function previewImgs(input){tempImgs=[];document.getElementById("previewBox").innerHTML="";let files=[...input.files].slice(0,4);files.forEach(f=>{let r=new FileReader();r.onload=e=>{let img=new Image();img.onload=()=>{let c=document.createElement("canvas");let max=650;let w=img.width,h=img.height;if(w>max){h=h*max/w;w=max;}c.width=w;c.height=h;c.getContext("2d").drawImage(img,0,0,w,h);let s=c.toDataURL("image/jpeg",0.75);tempImgs.push(s);document.getElementById("previewBox").innerHTML+=`<img src="${s}" class="thumb">`;};img.src=e.target.result;};r.readAsDataURL(f);});}
-async function saveToGitHub(){if(!ghToken){alert("Аввал калидро гузор!");return false;}document.getElementById("saveStatus").innerText="⏳ Сахра шуда истодааст...";let res=await fetch(`https://api.github.com/repos/${REPO}/contents/products.json`,{headers:{'Authorization':'token '+ghToken}});let data=await res.json();let toSave=products.map(p=>({name:p.name,price:p.price,oldPrice:p.oldPrice||null,cat:p.cat,imgs:p.imgs,img:p.imgs[0]}));let content=btoa(unescape(encodeURIComponent(JSON.stringify(toSave,null,2))));let put=await fetch(`https://api.github.com/repos/${REPO}/contents/products.json`,{method:'PUT',headers:{'Authorization':'token '+ghToken,'Content-Type':'application/json'},body:JSON.stringify({message:'Моли нав',content:content,sha:data.sha})});if(put.ok){document.getElementById("saveStatus").innerText="✅ ШУД!";return true;}else{document.getElementById("saveStatus").innerText="❌ Хатогӣ!";return false;}}
+function newId(){return 'p'+Date.now().toString(36)+Math.floor(Math.random()*99999).toString(36);}
+function imgCode(url){if(!url)return 'noimg';let h=0;let s=String(url);for(let i=0;i<s.length;i++){h=((h<<5)-h)+s.charCodeAt(i);h=h&h;}return 'IMG_'+Math.abs(h)+'_'+s.length;}
+async function saveToGitHub(){
+  if(!ghToken){alert("Аввал калидро гузор!");return false;}
+  document.getElementById("saveStatus").innerText="⏳ Сахра шуда истодааст...";
+  try{
+    let chunkSize=500; let chunks=Math.ceil(products.length/chunkSize)||1;
+    for(let i=1;i<=chunks;i++){
+      let part=products.slice((i-1)*chunkSize,i*chunkSize).map(p=>({imgCode:p.imgCode||imgCode((p.imgs&&p.imgs[0])||p.img||''),id:p.id||newId(),name:p.name,price:p.price,oldPrice:p.oldPrice||null,cat:p.cat,imgs:p.imgs||[p.img],img:(p.imgs&&p.imgs[0])||p.img}));
+      let fileName='products_'+i+'.json'; let sha=null;
+      try{let r=await fetch(`https://api.github.com/repos/${REPO}/contents/`+fileName,{headers:{'Authorization':'token '+ghToken}}); if(r.ok){sha=(await r.json()).sha;}}catch(e){}
+      let content=btoa(unescape(encodeURIComponent(JSON.stringify(part))));
+      let body={message:'Молҳо '+i,content:content}; if(sha) body.sha=sha;
+      await fetch(`https://api.github.com/repos/${REPO}/contents/`+fileName,{method:'PUT',headers:{'Authorization':'token '+ghToken,'Content-Type':'application/json'},body:JSON.stringify(body)});
+    }
+    let idxContent=btoa(unescape(encodeURIComponent(JSON.stringify({total:products.length,chunks:chunks}))));
+    let idxSha=null;
+    try{let r=await fetch(`https://api.github.com/repos/${REPO}/contents/products_index.json`,{headers:{'Authorization':'token '+ghToken}}); if(r.ok){idxSha=(await r.json()).sha;}}catch(e){}
+    let idxBody={message:'Индекс',content:idxContent}; if(idxSha) idxBody.sha=idxSha;
+    await fetch(`https://api.github.com/repos/${REPO}/contents/products_index.json`,{method:'PUT',headers:{'Authorization':'token '+ghToken,'Content-Type':'application/json'},body:JSON.stringify(idxBody)});
+    document.getElementById("saveStatus").innerText="✅ ШУД!"; return true;
+  }catch(e){ document.getElementById("saveStatus").innerText="❌ Хатогӣ: "+e.message; return false; }
+}
 async function addProduct(){let name=document.getElementById("aName").value.trim();let price=document.getElementById("aPrice").value;let oldPrice=document.getElementById("aOldPrice").value;let cat=document.getElementById("aCat").value;if(!name||!price){alert("Ном ва нархро нависон!");return;}if(tempImgs.length==0){alert("Расмро интихоб кун!");return;}products.push({name:name,price:Number(price),oldPrice:oldPrice?Number(oldPrice):null,cat:cat,imgs:[...tempImgs]});renderAdminList();document.getElementById("aName").value="";document.getElementById("aPrice").value="";document.getElementById("aOldPrice").value="";document.getElementById("aFiles").value="";document.getElementById("previewBox").innerHTML="";tempImgs=[];await saveToGitHub();}
-function editProduct(i){let p=products[i];document.getElementById("aName").value=p.name;document.getElementById("aPrice").value=p.price;document.getElementById("aOldPrice").value=p.oldPrice||"";document.getElementById("aCat").value=p.cat;tempImgs=[...p.imgs];document.getElementById("previewBox").innerHTML=tempImgs.map(s=>`<img src="${s}" class="thumb">`).join("");products.splice(i,1);renderAdminList();window.scrollTo(0,0);alert("Боло - иваз кун - ва Илова-ро пахш кун!");}
+function editProduct(i){let p=products[i];document.getElementById("aName").value=p.name;document.getElementById("aPrice").value=p.price;document.getElementById("aOldPrice").value=p.oldPrice||"";document.getElementById("aCat").value=p.cat;tempImgs=[...(p.imgs||[p.img])];document.getElementById("previewBox").innerHTML=tempImgs.map(s=>`<img src="${s}" class="thumb">`).join("");products.splice(i,1);renderAdminList();window.scrollTo(0,0);alert("Боло - иваз кун - ва Илова-ро пахш кун!");}
 async function delProduct(i){if(!confirm("Нест кунам?"))return;products.splice(i,1);renderAdminList();await saveToGitHub();}
 </script></body></html>
