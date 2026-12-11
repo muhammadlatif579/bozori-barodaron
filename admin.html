@@ -1,10 +1,58 @@
 <!DOCTYPE html><html lang="tg"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Админ - Бозори Бародарон</title><style>body{margin:0;font-family:sans-serif;background:#f5f5f5;padding:15px}h2{text-align:center;color:#7c3aed}input,select{width:94%;padding:12px;margin:6px 0;border-radius:10px;border:1px solid #ddd}button{padding:11px 15px;border-radius:10px;border:none;font-weight:bold;margin:3px}.box{background:#fff;padding:15px;border-radius:12px;margin-bottom:12px}.thumb{width:70px;height:70px;object-fit:cover;border-radius:8px;margin:3px;border:2px solid #7c3aed}.item{display:flex;justify-content:space-between;align-items:center;border-bottom:1px solid #eee;padding:8px 0}.del{background:#fee;color:#c00}.edit{background:#facc15}</style></head><body>
+
+<div id="loginBox" style="text-align:center;margin-top:80px">
 <h2>⚙️ Админ - Бозори Бародарон</h2>
+<p>Фақат ту ва бародарат даромада метавонед</p>
+<button id="googleBtn" onclick="loginGoogle()" style="background:#fff;color:#111;border:1px solid #ddd;padding:14px 20px;width:100%;font-size:16px">🔵 Ворид шудан бо Google</button>
+<p id="loginMsg" style="color:#c00;font-weight:bold"></p>
+</div>
+
+<div id="adminContent" style="display:none">
+<h2>⚙️ Админ - Бозори Бародарон</h2>
+<p style="text-align:center">Салом, <b id="adminEmail"></b> | <button onclick="logoutGoogle()" style="background:#eee">Баромадан</button></p>
 <div class="box"><b>🔑 Калиди GitHub:</b><br><small>Фақат 1 бор гузор!</small><input id="gh_token" type="password" placeholder="ghp_..."><button onclick="saveToken()" style="background:#111;color:#fff;width:100%">Сахра кардани калид</button><p id="tokenStatus"></p></div>
 <div class="box"><b>➕ Моли нав / Тағйир</b><input id="aName" placeholder="Номи мол"><input id="aPrice" type="number" placeholder="Нархи нав: масалан 85"><input id="aOldPrice" type="number" placeholder="Нархи кӯҳна: масалан 120 (агар фоиз надорад - холӣ гузор)"><select id="aCat"><option value="mardona">Мардона</option><option value="zanona">Занона</option><option value="kudakona">Кудакона</option></select><p><b>📸 Расм (то 4-то):</b></p><input id="aFiles" type="file" accept="image/*" multiple onchange="previewImgs(this)"><div id="previewBox" style="display:flex;flex-wrap:wrap"></div><button onclick="addProduct()" style="background:#22c55e;color:#fff;width:100%">➕ Илова / Сахра кардан!</button><p id="saveStatus" style="text-align:center;font-weight:bold"></p></div>
 <div class="box"><b>📋 Молҳои ҳозира:</b><div id="adminList"></div></div>
 <div class="box"><a href="index.html" style="color:#7c3aed;font-weight:bold">⬅️ Ба сайт баргаштан</a></div>
+</div>
+
+<script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-auth-compat.js"></script>
 <script>
+// --- ТАНҲО ИН ҶОРО ПУР КУН ---
+const firebaseConfig = {
+  // Аз Firebase > Project Settings > Your apps гирифта ин ҷо гузор
+  // apiKey: "...",
+  // authDomain: "bozori-barodaron.firebaseapp.com",
+  // projectId: "bozori-barodaron",
+};
+const ALLOWED_ADMINS = ["muhammadlatifkurbonzoda@gmail.com", "bozorbarodaron@gmail.com"];
+// -----------------------------
+
+firebase.initializeApp(firebaseConfig);
+const auth = firebase.auth();
+
+function loginGoogle(){
+  const provider = new firebase.auth.GoogleAuthProvider();
+  auth.signInWithPopup(provider).catch(e=>{ document.getElementById("loginMsg").innerText = "Хатогӣ: " + e.message; });
+}
+function logoutGoogle(){ auth.signOut(); }
+
+auth.onAuthStateChanged(user=>{
+  if(user && ALLOWED_ADMINS.includes(user.email)){
+    document.getElementById("loginBox").style.display="none";
+    document.getElementById("adminContent").style.display="block";
+    document.getElementById("adminEmail").innerText = user.email;
+    document.getElementById("gh_token").value=ghToken; updateTokenStatus(); load();
+  } else if(user){
+    document.getElementById("loginMsg").innerText = "Ту админ нестӣ! Ин аккаунт иҷозат надорад: " + user.email;
+    auth.signOut();
+  } else {
+    document.getElementById("loginBox").style.display="block";
+    document.getElementById("adminContent").style.display="none";
+  }
+});
+
 let REPO="muhammadlatif579/bozori-barodaron";
 let ghToken=localStorage.getItem('gh_token')||'';
 let products=[]; let tempImgs=[];
@@ -17,5 +65,4 @@ async function saveToGitHub(){if(!ghToken){alert("Аввал калидро гу
 async function addProduct(){let name=document.getElementById("aName").value.trim();let price=document.getElementById("aPrice").value;let oldPrice=document.getElementById("aOldPrice").value;let cat=document.getElementById("aCat").value;if(!name||!price){alert("Ном ва нархро нависон!");return;}if(tempImgs.length==0){alert("Расмро интихоб кун!");return;}products.push({name:name,price:Number(price),oldPrice:oldPrice?Number(oldPrice):null,cat:cat,imgs:[...tempImgs]});renderAdminList();document.getElementById("aName").value="";document.getElementById("aPrice").value="";document.getElementById("aOldPrice").value="";document.getElementById("aFiles").value="";document.getElementById("previewBox").innerHTML="";tempImgs=[];await saveToGitHub();}
 function editProduct(i){let p=products[i];document.getElementById("aName").value=p.name;document.getElementById("aPrice").value=p.price;document.getElementById("aOldPrice").value=p.oldPrice||"";document.getElementById("aCat").value=p.cat;tempImgs=[...p.imgs];document.getElementById("previewBox").innerHTML=tempImgs.map(s=>`<img src="${s}" class="thumb">`).join("");products.splice(i,1);renderAdminList();window.scrollTo(0,0);alert("Боло - иваз кун - ва Илова-ро пахш кун!");}
 async function delProduct(i){if(!confirm("Нест кунам?"))return;products.splice(i,1);renderAdminList();await saveToGitHub();}
-document.getElementById("gh_token").value=ghToken;updateTokenStatus();load();
 </script></body></html>
